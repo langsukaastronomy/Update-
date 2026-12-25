@@ -440,10 +440,16 @@ class IslandOverlayView(
         val lineIdx = lastMusicState.activeLineIndex
         val line = lyrics?.lines?.getOrNull(lineIdx)
 
-        if (!config.lyricsEnabled || line == null || line.isInstrumentalBreak) {
+        if (!config.lyricsEnabled) {
             activeLyricView.visibility = View.GONE
             beatWaveView.visibility = View.VISIBLE
             beatWaveView.update(lastMusicState.beatPhase, lastMusicState.isPlaying)
+        } else if (line == null || line.isInstrumentalBreak) {
+            beatWaveView.visibility = View.VISIBLE
+            beatWaveView.update(lastMusicState.beatPhase, lastMusicState.isPlaying)
+            activeLyricView.visibility = View.VISIBLE
+            activeLyricView.alpha = 0.72f
+            activeLyricView.text = if (lyrics == null) "Mencari lirik..." else "♪"
         } else {
             beatWaveView.visibility = View.GONE
             activeLyricView.visibility = View.VISIBLE

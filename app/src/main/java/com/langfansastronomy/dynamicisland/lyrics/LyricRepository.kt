@@ -85,6 +85,13 @@ object LyricRepository {
         return if (plain.isNotEmpty()) SyncedLyrics(key, plain, isFallbackFlow = false) else null
     }
 
+    private fun cleanArtist(raw: String): String =
+        raw.replace(Regex("""(?i)\s*-\s*topic$"""), "")
+            .replace(Regex("""(?i)\s*(feat\.?|ft\.?).*"""), "")
+            .substringBefore(",")
+            .substringBefore("&")
+            .trim()
+
     private fun fetchLrcLib(
         title: String,
         artist: String,
@@ -93,27 +100,40 @@ object LyricRepository {
         romanize: Boolean
     ): SyncedLyrics? {
         val variants = buildTitleVariations(title)
+        val cArtist = cleanArtist(artist)
+        val durSec = (durationMs / 1000L).coerceAtLeast(0L)
+
+        // 1) Exact /api/get first when we have artist + duration
+        for (v in variants.take(2)) {
+            if (cArtist.isNotEmpty() && durSec > 0) {
+                try {
+                    val qTitle = URLEncoder.encode(v, "UTF-8")
+                    val qArtist = URLEncoder.encode(cArtist, "UTF-8")
+                    val body = httpGet("https://lrclib.net/api/get?track_name=$qTitle&artist_name=$qArtist&duration=$durSec")
+                    if (!body.isNullOrBlank() && body.trimStart().startsWith("{")) {
+                        parseLrcLibObject(JSONObject(body), key, durationMs, romanize)?.let { return it }
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
+        // 2) Fallback /api/search?q=... (handles slight duration mismatch / YouTube / TikTok titles)
         for (v in variants.take(3)) {
             try {
-                val qTitle = URLEncoder.encode(v, "UTF-8")
-                val qArtist = URLEncoder.encode(artist, "UTF-8")
-                val durSec = (durationMs / 1000L).coerceAtLeast(0L)
-                val url = if (artist.isNotEmpty() && durSec > 0) {
-                    "https://lrclib.net/api/get?track_name=$qTitle&artist_name=$qArtist&duration=$durSec"
-                } else {
-                    "https://lrclib.net/api/search?track_name=$qTitle&artist_name=$qArtist"
+                val query = listOf(v, cArtist).filter { it.isNotBlank() }.joinToString(" ")
+                val q = URLEncoder.encode(query, "UTF-8")
+                val body = httpGet("https://lrclib.net/api/search?q=$q") ?: continue
+                if (!body.trimStart().startsWith("[")) continue
+                val arr = JSONArray(body)
+                var bestPlain: SyncedLyrics? = null
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val hasSynced = obj.optString("syncedLyrics", "").isNotBlank()
+                    val parsed = parseLrcLibObject(obj, key, durationMs, romanize) ?: continue
+                    if (hasSynced) return parsed
+                    if (bestPlain == null) bestPlain = parsed
                 }
-                val body = httpGet(url) ?: continue
-                if (body.trimStart().startsWith("[")) {
-                    val arr = JSONArray(body)
-                    for (i in 0 until arr.length()) {
-                        val parsed = parseLrcLibObject(arr.getJSONObject(i), key, durationMs, romanize)
-                        if (parsed != null) return parsed
-                    }
-                } else {
-                    val parsed = parseLrcLibObject(JSONObject(body), key, durationMs, romanize)
-                    if (parsed != null) return parsed
-                }
+                if (bestPlain != null) return bestPlain
             } catch (_: Throwable) {}
         }
         return null
@@ -169,19 +189,21 @@ object LyricRepository {
         key: String,
         romanize: Boolean
     ): SyncedLyrics? {
-        if (artist.isBlank() || title.isBlank()) return null
-        return try {
-            val encArtist = URLEncoder.encode(artist, "UTF-8").replace("+", "%20")
-            val encTitle = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
-            val body = httpGet("https://api.lyrics.ovh/v1/$encArtist/$encTitle") ?: return null
-            val raw = JSONObject(body).optString("lyrics", "")
-            if (raw.isBlank()) return null
-            val text = if (romanize) transliterateIfNeeded(raw) else raw
-            val lines = distributePlainLyrics(text, durationMs)
-            if (lines.isNotEmpty()) SyncedLyrics(key, lines, isFallbackFlow = false) else null
-        } catch (_: Throwable) {
-            null
+        val cArtist = cleanArtist(artist)
+        if (cArtist.isBlank() || title.isBlank()) return null
+        for (v in buildTitleVariations(title).take(2)) {
+            try {
+                val encArtist = URLEncoder.encode(cArtist, "UTF-8").replace("+", "%20")
+                val encTitle = URLEncoder.encode(v, "UTF-8").replace("+", "%20")
+                val body = httpGet("https://api.lyrics.ovh/v1/$encArtist/$encTitle") ?: continue
+                val raw = JSONObject(body).optString("lyrics", "")
+                if (raw.isBlank()) continue
+                val text = if (romanize) transliterateIfNeeded(raw) else raw
+                val lines = distributePlainLyrics(text, durationMs)
+                if (lines.isNotEmpty()) return SyncedLyrics(key, lines, isFallbackFlow = false)
+            } catch (_: Throwable) {}
         }
+        return null
     }
 
     private fun buildTitleVariations(raw: String): List<String> {
@@ -201,9 +223,11 @@ object LyricRepository {
         return try {
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 4500
-                readTimeout = 4500
-                setRequestProperty("User-Agent", "DynamicIsland/1.0.0 (Android)")
+                connectTimeout = 6500
+                readTimeout = 6500
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Alat-iOS/1.0 (Android; https://github.com/langsukaastronomy/Update-)")
+                setRequestProperty("Accept", "application/json")
             }
             if (conn.responseCode in 200..299) {
                 conn.inputStream.bufferedReader().use { it.readText() }

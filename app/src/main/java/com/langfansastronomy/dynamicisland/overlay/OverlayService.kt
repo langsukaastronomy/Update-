@@ -71,7 +71,7 @@ class OverlayService : Service() {
             nm.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Overlay Dynamic Island",
+                    "Overlay Alat iOS",
                     NotificationManager.IMPORTANCE_MIN
                 ).apply {
                     setShowBadge(false)
@@ -93,7 +93,7 @@ class OverlayService : Service() {
             Notification.Builder(this)
         }
             .setSmallIcon(R.drawable.ic_notif_island)
-            .setContentTitle("Dynamic Island")
+            .setContentTitle("Alat iOS")
             .setContentText("Aktif di layar")
             .setContentIntent(pi)
             .setOngoing(true)

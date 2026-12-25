@@ -47,6 +47,8 @@ object MediaDetector {
     private var lastTrackKey: String = ""
     private var lastPlatformPayload: String? = null
     private var lyricJob: Job? = null
+    private var lastLyricRequestKey: String = ""
+    private var lastLyricAttemptMs: Long = 0L
 
     private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
         bindControllers(controllers)
@@ -330,7 +332,13 @@ object MediaDetector {
         )
         IslandEventBus.updateMusic(newState)
 
-        if (trackChanged || newState.lyrics == null) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val shouldRetryLyrics = newState.lyrics == null &&
+            lyricJob?.isActive != true &&
+            (trackKey != lastLyricRequestKey || (nowElapsed - lastLyricAttemptMs) > 12_000L)
+        if (trackChanged || shouldRetryLyrics) {
+            lastLyricRequestKey = trackKey
+            lastLyricAttemptMs = nowElapsed
             fetchLyricsAsync(title, artist, newState.durationMs, lastPlatformPayload, trackKey)
         }
     }

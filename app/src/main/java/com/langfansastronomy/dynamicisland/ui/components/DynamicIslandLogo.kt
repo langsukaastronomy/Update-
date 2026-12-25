@@ -97,7 +97,7 @@ fun DynamicIslandLogo(
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            text = "Dynamic Island",
+            text = "Alat iOS",
             color = palette.textPrimary,
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Bold,

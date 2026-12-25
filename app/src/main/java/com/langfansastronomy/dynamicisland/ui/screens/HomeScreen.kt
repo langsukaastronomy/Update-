@@ -158,7 +158,7 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "Dynamic Island",
+                    text = "Alat iOS",
                     style = IslandTypography.Title,
                     color = palette.textPrimary
                 )
