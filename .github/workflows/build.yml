@@ -20,8 +20,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure pre-installed Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
+          SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" || true
+          fi
+          ls -la "${SDK_DIR}/platforms" "${SDK_DIR}/build-tools" || true
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
@@ -41,12 +50,19 @@ jobs:
       - name: Prepare Universal APK Artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Dynamic-Island-v1.0.0.apk
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk dist/Dynamic-Island-v1.0.0.apk
+          elif [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+            cp app/build/outputs/apk/release/app-release-unsigned.apk dist/Dynamic-Island-v1.0.0-unsigned.apk
+          fi
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk dist/Dynamic-Island-v1.0.0-debug.apk
+          fi
           ls -lh dist/
 
       - name: Upload Dynamic Island APK
         uses: actions/upload-artifact@v4
         with:
-          name: Dynamic-Island-v1.0.0.apk
-          path: dist/Dynamic-Island-v1.0.0.apk
+          name: Dynamic-Island-v1.0.0-apk
+          path: dist/*.apk
           if-no-files-found: error
