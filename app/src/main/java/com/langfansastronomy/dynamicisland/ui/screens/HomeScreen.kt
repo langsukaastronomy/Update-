@@ -370,9 +370,8 @@ fun HomeScreen(
                             .background(palette.card)
                             .border(1.dp, palette.border, RoundedCornerShape(18.dp))
                             .clickable {
-                                val endAt = System.currentTimeMillis() + 60_000L
                                 IslandEventBus.updateTimer(
-                                    TimerState(active = true, label = "Timer 1 Menit", endTimeMs = endAt, remainingMs = 60_000L)
+                                    TimerState(active = true, label = "Timer 1 Menit", remainingMs = 60_000L, totalMs = 60_000L)
                                 )
                             }
                             .padding(16.dp)

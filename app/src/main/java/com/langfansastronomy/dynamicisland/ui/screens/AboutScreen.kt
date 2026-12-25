@@ -344,10 +344,7 @@ fun AboutScreen() {
                         reportMessage = ""
                     } catch (_: Throwable) {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("Laporan Dynamic Island", "Kepada: warerdrop@gmail.com
-$subject
-
-$body"))
+                        cm.setPrimaryClip(ClipData.newPlainText("Laporan Dynamic Island", "Kepada: warerdrop@gmail.com\n$subject\n\n$body"))
                         Toast.makeText(context, "Aplikasi email tidak ditemukan. Isi laporan disalin ke clipboard.", Toast.LENGTH_LONG).show()
                         showReportDialog = false
                     }

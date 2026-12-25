@@ -2055,3 +2055,26 @@ private fun PerformancePage(onBack: () -> Unit) {
         )
     }
 }
+
+@Composable
+private fun SubPageHeader(
+    title: String,
+    onBack: () -> Unit
+) {
+    val palette = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BackCircleButton(onClick = onBack)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = palette.textPrimary,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}

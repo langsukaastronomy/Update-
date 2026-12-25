@@ -512,16 +512,16 @@ class IslandOverlayView(
 
     private fun animateTo(targetW: Float, targetH: Float) {
         val isLiquid = config.mode == Prefs.MODE_LIQUID_GLASS
-        val damping = if (isLiquid) 0.56f else 0.78f
-        val stiffness = if (isLiquid) 310f else 420f
+        val dampVal = if (isLiquid) 0.56f else 0.78f
+        val stiffVal = if (isLiquid) 310f else 420f
 
         widthAnim.spring = SpringForce(targetW).apply {
-            dampingRatio = damping
-            stiffness = stiffness
+            dampingRatio = dampVal
+            stiffness = stiffVal
         }
         heightAnim.spring = SpringForce(targetH).apply {
-            dampingRatio = damping
-            stiffness = stiffness
+            dampingRatio = dampVal
+            stiffness = stiffVal
         }
         widthAnim.start()
         heightAnim.start()

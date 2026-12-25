@@ -77,11 +77,12 @@ class SystemStatusMonitor(private val context: Context) {
     private fun postBanner(title: String, text: String, pkg: String) {
         IslandEventBus.postNotification(
             NotificationBannerState(
-                active = true,
+                key = pkg,
+                packageName = pkg,
+                appName = "Sistem",
                 title = title,
                 text = text,
-                packageName = pkg,
-                timestamp = System.currentTimeMillis()
+                timestampMs = System.currentTimeMillis()
             )
         )
     }

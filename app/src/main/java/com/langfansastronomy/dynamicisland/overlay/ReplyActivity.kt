@@ -95,7 +95,7 @@ class ReplyActivity : Activity() {
             if (t.isEmpty()) return
             ReplyBridge.onSend?.invoke(t)
             ReplyBridge.onSend = null
-            VolumeService.instance?.island?.sentToast()
+            com.langfansastronomy.dynamicisland.data.IslandEventBus.postNotification(com.langfansastronomy.dynamicisland.data.NotificationBannerState(key = "reply_sent", packageName = packageName, appName = "Dynamic Island", title = "Balasan terkirim", text = t, timestampMs = System.currentTimeMillis()))
             finish()
         }
         send.setOnClickListener { doSend() }
