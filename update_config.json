@@ -1,0 +1,5 @@
+{
+  "update_json_url": "https://raw.githubusercontent.com/langsukaastronomy/DynamicIsland/main/update.json",
+  "check_interval_hours": 12,
+  "auto_check_default": true
+}

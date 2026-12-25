@@ -1,0 +1,3 @@
+-keep class com.langfansastronomy.dynamicisland.** { *; }
+-dontwarn android.app.**
+-dontwarn android.view.**

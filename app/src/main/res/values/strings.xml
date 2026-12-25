@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Dynamic Island</string>
+    <string name="notification_listener_desc">Menampilkan notifikasi dan kontrol lagu dari aplikasi pilihan di Dynamic Island.</string>
+</resources>
