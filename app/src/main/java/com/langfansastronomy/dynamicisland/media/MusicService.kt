@@ -42,7 +42,8 @@ class MusicService : Service() {
                 lastActiveAtMs = now
                 phase = (phase + 0.25f) % 6.28318f
                 val livePos = MediaDetector.computeLivePosition(m)
-                val (lineIdx, wordIdx) = LyricRepository.resolveIndices(m.lyrics, livePos)
+                val offsetMs = Prefs.getLyricOffsetMs(this@MusicService)
+                val (lineIdx, wordIdx) = LyricRepository.resolveIndices(m.lyrics, (livePos + offsetMs).coerceAtLeast(0L))
                 IslandEventBus.updateMusic(
                     m.copy(
                         activeLineIndex = lineIdx,
@@ -56,7 +57,7 @@ class MusicService : Service() {
                 return
             }
 
-            handler.postDelayed(this, 100L) // Akurasi 0.1 detik untuk lirik & equalizer
+            handler.postDelayed(this, 80L) // Akurasi 0.1 detik untuk lirik & equalizer
         }
     }
 
@@ -85,7 +86,7 @@ class MusicService : Service() {
             nm.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Layanan Musik Dynamic Island",
+                    "Layanan Musik Alat iOS",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
                     setShowBadge(false)
@@ -107,7 +108,7 @@ class MusicService : Service() {
             Notification.Builder(this)
         }
             .setSmallIcon(R.drawable.ic_notif_island)
-            .setContentTitle("Dynamic Island")
+            .setContentTitle("Alat iOS")
             .setContentText("Layanan musik aktif")
             .setContentIntent(pi)
             .setOngoing(true)

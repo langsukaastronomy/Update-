@@ -353,7 +353,7 @@ object MediaDetector {
         trackKey: String
     ) {
         val ctx = appContext
-        val source = ctx?.let { Prefs.getLyricSource(it) } ?: Prefs.LYRIC_SRC_AUTO
+        val source = ctx?.let { Prefs.getLyricSource(it) } ?: Prefs.LYRIC_SRC_LRCLIB
         val romanize = ctx?.let { Prefs.isLyricRomanize(it) } ?: true
 
         lyricJob?.cancel()
@@ -382,7 +382,8 @@ object MediaDetector {
             }
             val latest = IslandEventBus.music.value
             if ("${latest.artist.lowercase()}|${latest.title.lowercase()}" == trackKey) {
-                val (lIdx, wIdx) = LyricRepository.resolveIndices(synced, computeLivePosition(latest))
+                val off = ctx?.let { Prefs.getLyricOffsetMs(it) } ?: 0L
+                val (lIdx, wIdx) = LyricRepository.resolveIndices(synced, (computeLivePosition(latest) + off).coerceAtLeast(0L))
                 IslandEventBus.updateMusic(
                     latest.copy(
                         lyrics = synced,

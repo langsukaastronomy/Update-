@@ -894,6 +894,7 @@ private fun LyricsSettingsPage(onBack: () -> Unit) {
     val palette = LocalPalette.current
 
     var lyricSource by remember { mutableStateOf(Prefs.getLyricSource(context)) }
+    var lyricOffsetSec by remember { mutableFloatStateOf(Prefs.getLyricOffsetMs(context) / 1000f) }
     var align by remember { mutableIntStateOf(Prefs.getLyricAlign(context)) }
     var duetSplit by remember { mutableStateOf(Prefs.isLyricDuetSplit(context)) }
     var fontScale by remember { mutableFloatStateOf(Prefs.getLyricFontScale(context)) }
@@ -979,7 +980,7 @@ private fun LyricsSettingsPage(onBack: () -> Unit) {
                     val sources = listOf(
                         Prefs.LYRIC_SRC_AUTO to "Otomatis (Semua Platform)",
                         Prefs.LYRIC_SRC_PLAYER to "Pemutar (Auvalys / Spotify / YT)",
-                        Prefs.LYRIC_SRC_LRCLIB to "LRCLIB (Sinkron)",
+                        Prefs.LYRIC_SRC_LRCLIB to "LRCLIB (Disarankan · Default)",
                         Prefs.LYRIC_SRC_NETEASE to "Netease (Sinkron + Asia)",
                         Prefs.LYRIC_SRC_LYRICSOVH to "Lyrics.ovh (Teks)"
                     )
@@ -1005,6 +1006,73 @@ private fun LyricsSettingsPage(onBack: () -> Unit) {
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sinkronisasi Waktu Lirik (geser cepat/lambat untuk LRCLIB)
+        item {
+            Column {
+                SectionLabel("Sinkronisasi waktu lirik")
+                SettingsCardGroup {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Geser waktu lirik",
+                                color = palette.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = String.format("%+.1f dtk", lyricOffsetSec),
+                                color = palette.accent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Geser ke kanan (+) kalau lirik terlambat, ke kiri (-) kalau kecepatan.",
+                            color = palette.textSecondary,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = lyricOffsetSec,
+                            onValueChange = {
+                                val snapped = kotlin.math.round(it * 10f) / 10f
+                                lyricOffsetSec = snapped
+                                Prefs.setLyricOffsetMs(context, (snapped * 1000f).toLong())
+                            },
+                            valueRange = -5f..5f
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(-0.5f to "-0.5d", 0f to "Reset", 0.5f to "+0.5d").forEach { (delta, lbl) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.cardElevated)
+                                        .clickable {
+                                            val next = if (delta == 0f) 0f else (lyricOffsetSec + delta).coerceIn(-5f, 5f)
+                                            val snapped = kotlin.math.round(next * 10f) / 10f
+                                            lyricOffsetSec = snapped
+                                            Prefs.setLyricOffsetMs(context, (snapped * 1000f).toLong())
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(lbl, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
                         }
                     }
                 }

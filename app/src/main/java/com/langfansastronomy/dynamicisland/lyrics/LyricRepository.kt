@@ -125,6 +125,8 @@ object LyricRepository {
                 val body = httpGet("https://lrclib.net/api/search?q=$q") ?: continue
                 if (!body.trimStart().startsWith("[")) continue
                 val arr = JSONArray(body)
+                var bestSynced: SyncedLyrics? = null
+                var bestSyncedDiff = Double.MAX_VALUE
                 var bestPlain: SyncedLyrics? = null
                 val normArtistTokens = cArtist.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
                 for (i in 0 until arr.length()) {
@@ -132,14 +134,20 @@ object LyricRepository {
                     val objArtist = obj.optString("artistName", "").lowercase()
                     val objDurSec = obj.optDouble("duration", -1.0)
                     val artistMatches = normArtistTokens.isEmpty() || normArtistTokens.any { objArtist.contains(it) }
-                    val durMatches = durSec <= 0L || objDurSec <= 0.0 || kotlin.math.abs(objDurSec - durSec) <= 15.0
+                    val diff = if (durSec > 0L && objDurSec > 0.0) kotlin.math.abs(objDurSec - durSec) else 0.0
+                    val durMatches = durSec <= 0L || objDurSec <= 0.0 || diff <= 15.0
                     if (!artistMatches && !durMatches) continue
                     if (normArtistTokens.isNotEmpty() && !artistMatches) continue
                     val hasSynced = obj.optString("syncedLyrics", "").isNotBlank()
                     val parsed = parseLrcLibObject(obj, key, durationMs, romanize) ?: continue
-                    if (hasSynced) return parsed
-                    if (bestPlain == null) bestPlain = parsed
+                    if (hasSynced && diff < bestSyncedDiff) {
+                        bestSynced = parsed
+                        bestSyncedDiff = diff
+                    } else if (!hasSynced && bestPlain == null) {
+                        bestPlain = parsed
+                    }
                 }
+                if (bestSynced != null) return bestSynced
                 if (bestPlain != null) return bestPlain
             } catch (_: Throwable) {}
         }
@@ -359,8 +367,8 @@ object LyricRepository {
     fun resolveIndices(lyrics: SyncedLyrics?, positionMs: Long): Pair<Int, Int> {
         if (lyrics == null || lyrics.lines.isEmpty()) return 0 to 0
         val lines = lyrics.lines
-        var lineIdx = lines.indexOfLast { positionMs >= it.startMs }
-        if (lineIdx < 0) lineIdx = 0
+        val lineIdx = lines.indexOfLast { positionMs >= it.startMs }
+        if (lineIdx < 0) return -1 to 0
         val line = lines[lineIdx]
         if (line.words.isEmpty()) return lineIdx to 0
         val wordIdx = line.words.indexOfLast { positionMs >= it.startMs }.coerceAtLeast(0)

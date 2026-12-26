@@ -206,7 +206,7 @@ object Prefs {
 
     // ---- Sumber & Pengaturan Lirik ----
     fun getLyricSource(context: Context): String =
-        sp(context).getString("lyric_source", LYRIC_SRC_AUTO) ?: LYRIC_SRC_AUTO
+        sp(context).getString("lyric_source", LYRIC_SRC_LRCLIB) ?: LYRIC_SRC_LRCLIB
 
     fun setLyricSource(context: Context, src: String) {
         sp(context).edit().putString("lyric_source", src).apply()
@@ -497,4 +497,12 @@ object Prefs {
             false
         }
     }
+
+    fun getLyricOffsetMs(context: Context): Long =
+        sp(context).getLong("lyric_offset_ms", 0L)
+
+    fun setLyricOffsetMs(context: Context, offsetMs: Long) {
+        sp(context).edit().putLong("lyric_offset_ms", offsetMs.coerceIn(-5000L, 5000L)).apply()
+    }
+
 }
