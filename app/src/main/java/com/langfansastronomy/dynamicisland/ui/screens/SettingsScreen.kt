@@ -1031,7 +1031,7 @@ private fun LyricsSettingsPage(onBack: () -> Unit) {
                             )
                             Text(
                                 text = String.format("%+.1f dtk", lyricOffsetSec),
-                                color = palette.accent,
+                                color = Color(0xFF34C759),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
