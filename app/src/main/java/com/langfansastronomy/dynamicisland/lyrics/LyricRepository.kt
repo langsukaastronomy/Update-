@@ -136,6 +136,26 @@ object LyricRepository {
                 if (bestPlain != null) return bestPlain
             } catch (_: Throwable) {}
         }
+        // 3) Last resort: title-only search on LRCLIB
+        val cleanOnly = variants.lastOrNull().orEmpty()
+        if (cleanOnly.length >= 2 && cArtist.isNotEmpty()) {
+            try {
+                val q = URLEncoder.encode(cleanOnly, "UTF-8")
+                val body = httpGet("https://lrclib.net/api/search?q=$q")
+                if (!body.isNullOrBlank() && body.trimStart().startsWith("[")) {
+                    val arr = JSONArray(body)
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.getJSONObject(i)
+                        if (obj.optString("syncedLyrics", "").isNotBlank()) {
+                            parseLrcLibObject(obj, key, durationMs, romanize)?.let { return it }
+                        }
+                    }
+                    for (i in 0 until arr.length()) {
+                        parseLrcLibObject(arr.getJSONObject(i), key, durationMs, romanize)?.let { return it }
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
         return null
     }
 
@@ -208,13 +228,20 @@ object LyricRepository {
 
     private fun buildTitleVariations(raw: String): List<String> {
         val list = LinkedHashSet<String>()
-        list.add(raw)
-        val noParens = raw.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
+        val trimmed = raw.trim()
+        if (trimmed.isNotEmpty()) list.add(trimmed)
+        val noParens = trimmed.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
         if (noParens.isNotEmpty()) list.add(noParens)
-        val noDash = noParens.substringBefore(" - ")
-            .replace(Regex("""(?i)\s*(feat\.?|ft\.?|official|audio|video|lyrics|mv|remix).*"""), "")
+        val stripped = noParens
+            .replace(Regex("""(?i)\s*(feat\.?|ft\.?|official|audio|video|lyrics?|mv|remix|slowed|reverb|sped\s*up|speed\s*up|nightcore|version|ver\.?|live|acoustic|cover|tiktok).*"""), "")
             .trim()
-        if (noDash.isNotEmpty()) list.add(noDash)
+        if (stripped.isNotEmpty()) list.add(stripped)
+        if (stripped.contains(" - ")) {
+            val after = stripped.substringAfter(" - ").trim()
+            val before = stripped.substringBefore(" - ").trim()
+            if (after.isNotEmpty()) list.add(after)
+            if (before.isNotEmpty()) list.add(before)
+        }
         return list.toList()
     }
 

@@ -29,6 +29,7 @@ data class MusicState(
     val positionUpdateElapsedMs: Long = 0L,
     val playbackSpeed: Float = 1f,
     val lyrics: SyncedLyrics? = null,
+    val lyricStatus: String = "",
     val activeLineIndex: Int = 0,
     val activeWordIndex: Int = 0,
     val beatPhase: Float = 0f

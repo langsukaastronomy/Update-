@@ -327,16 +327,18 @@ object MediaDetector {
             positionUpdateElapsedMs = updateElapsedMs,
             playbackSpeed = speed,
             lyrics = if (!trackChanged) current.lyrics else null,
+            lyricStatus = if (!trackChanged) current.lyricStatus else "searching",
             activeLineIndex = if (!trackChanged) current.activeLineIndex else 0,
             activeWordIndex = if (!trackChanged) current.activeWordIndex else 0
         )
         IslandEventBus.updateMusic(newState)
 
         val nowElapsed = SystemClock.elapsedRealtime()
-        val shouldRetryLyrics = newState.lyrics == null &&
+        val retryOffline = newState.lyricStatus == "offline" && (nowElapsed - lastLyricAttemptMs) > 15_000L
+        val shouldFetch = newState.lyrics == null &&
             lyricJob?.isActive != true &&
-            (trackKey != lastLyricRequestKey || (nowElapsed - lastLyricAttemptMs) > 12_000L)
-        if (trackChanged || shouldRetryLyrics) {
+            (trackChanged || trackKey != lastLyricRequestKey || retryOffline)
+        if (shouldFetch) {
             lastLyricRequestKey = trackKey
             lastLyricAttemptMs = nowElapsed
             fetchLyricsAsync(title, artist, newState.durationMs, lastPlatformPayload, trackKey)
@@ -355,22 +357,36 @@ object MediaDetector {
         val romanize = ctx?.let { Prefs.isLyricRomanize(it) } ?: true
 
         lyricJob?.cancel()
+        val curBefore = IslandEventBus.music.value
+        if (curBefore.lyricStatus != "searching") {
+            IslandEventBus.updateMusic(curBefore.copy(lyricStatus = "searching"))
+        }
         lyricJob = scope.launch {
-            val synced = LyricRepository.getLyrics(
-                title = title,
-                artist = artist,
-                durationMs = durationMs,
-                source = source,
-                platformPayload = platformPayload,
-                romanize = romanize,
-                context = ctx
-            )
+            val synced = try {
+                LyricRepository.getLyrics(
+                    title = title,
+                    artist = artist,
+                    durationMs = durationMs,
+                    source = source,
+                    platformPayload = platformPayload,
+                    romanize = romanize,
+                    context = ctx
+                )
+            } catch (_: Throwable) {
+                null
+            }
+            val status = when {
+                synced != null -> "found"
+                ctx != null && !isNetworkAvailable(ctx) -> "offline"
+                else -> "not_found"
+            }
             val latest = IslandEventBus.music.value
             if ("${latest.artist.lowercase()}|${latest.title.lowercase()}" == trackKey) {
                 val (lIdx, wIdx) = LyricRepository.resolveIndices(synced, computeLivePosition(latest))
                 IslandEventBus.updateMusic(
                     latest.copy(
                         lyrics = synced,
+                        lyricStatus = status,
                         activeLineIndex = lIdx,
                         activeWordIndex = wIdx
                     )
@@ -462,4 +478,16 @@ object MediaDetector {
         drawable.draw(canvas)
         return bmp
     }
+
+    private fun isNetworkAvailable(context: Context): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
 }

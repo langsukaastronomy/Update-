@@ -459,7 +459,13 @@ class IslandOverlayView(
             beatWaveView.update(lastMusicState.beatPhase, lastMusicState.isPlaying)
             activeLyricView.visibility = View.VISIBLE
             activeLyricView.alpha = 0.72f
-            activeLyricView.text = if (lyrics == null) "Mencari lirik..." else "♪"
+            activeLyricView.text = when {
+                lyrics != null -> "♪"
+                lastMusicState.lyricStatus == "searching" -> "Mencari lirik..."
+                lastMusicState.lyricStatus == "offline" -> "Offline • Kontrol aktif"
+                lastMusicState.lyricStatus == "not_found" -> "Lirik tidak ditemukan"
+                else -> "♪"
+            }
         } else {
             beatWaveView.visibility = View.GONE
             activeLyricView.visibility = View.VISIBLE
