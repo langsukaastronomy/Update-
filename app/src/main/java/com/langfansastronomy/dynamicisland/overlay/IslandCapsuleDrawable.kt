@@ -63,13 +63,13 @@ class IslandCapsuleDrawable(
             b.right - strokeW / 2f,
             b.bottom - strokeW / 2f
         )
-        radius = minOf(rect.height() / 2f, 28f * density)
+        radius = if (rect.height() <= 46f * density) rect.height() / 2f else minOf(rect.height() / 2f, 32f * density)
 
         if (mode == Prefs.MODE_CLASSIC) {
             fillPaint.shader = null
             fillPaint.color = Color.BLACK
             rimPaint.shader = null
-            rimPaint.color = 0x22FFFFFF
+            rimPaint.color = 0x16FFFFFF
         } else {
             // Inti kaca gelap transparan (sesuai gaya Auvalys Screenshot 3 & 6)
             fillPaint.shader = LinearGradient(
@@ -115,7 +115,7 @@ class IslandCapsuleDrawable(
                 floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP
             )
-            topGlowPaint.maskFilter = BlurMaskFilter(2.5f * density, BlurMaskFilter.Blur.NORMAL)
+            topGlowPaint.maskFilter = null
 
             // Pantulan halus di bibir bawah kaca
             val by = rect.bottom - 1.5f * density

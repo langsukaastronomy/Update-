@@ -126,34 +126,21 @@ object LyricRepository {
                 if (!body.trimStart().startsWith("[")) continue
                 val arr = JSONArray(body)
                 var bestPlain: SyncedLyrics? = null
+                val normArtistTokens = cArtist.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
+                    val objArtist = obj.optString("artistName", "").lowercase()
+                    val objDurSec = obj.optDouble("duration", -1.0)
+                    val artistMatches = normArtistTokens.isEmpty() || normArtistTokens.any { objArtist.contains(it) }
+                    val durMatches = durSec <= 0L || objDurSec <= 0.0 || kotlin.math.abs(objDurSec - durSec) <= 15.0
+                    if (!artistMatches && !durMatches) continue
+                    if (normArtistTokens.isNotEmpty() && !artistMatches) continue
                     val hasSynced = obj.optString("syncedLyrics", "").isNotBlank()
                     val parsed = parseLrcLibObject(obj, key, durationMs, romanize) ?: continue
                     if (hasSynced) return parsed
                     if (bestPlain == null) bestPlain = parsed
                 }
                 if (bestPlain != null) return bestPlain
-            } catch (_: Throwable) {}
-        }
-        // 3) Last resort: title-only search on LRCLIB
-        val cleanOnly = variants.lastOrNull().orEmpty()
-        if (cleanOnly.length >= 2 && cArtist.isNotEmpty()) {
-            try {
-                val q = URLEncoder.encode(cleanOnly, "UTF-8")
-                val body = httpGet("https://lrclib.net/api/search?q=$q")
-                if (!body.isNullOrBlank() && body.trimStart().startsWith("[")) {
-                    val arr = JSONArray(body)
-                    for (i in 0 until arr.length()) {
-                        val obj = arr.getJSONObject(i)
-                        if (obj.optString("syncedLyrics", "").isNotBlank()) {
-                            parseLrcLibObject(obj, key, durationMs, romanize)?.let { return it }
-                        }
-                    }
-                    for (i in 0 until arr.length()) {
-                        parseLrcLibObject(arr.getJSONObject(i), key, durationMs, romanize)?.let { return it }
-                    }
-                }
             } catch (_: Throwable) {}
         }
         return null

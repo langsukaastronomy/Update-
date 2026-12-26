@@ -54,6 +54,8 @@ class IslandOverlayView(
 
     private var currentW = dp(126).toFloat()
     private var currentH = dp(32).toFloat()
+    private var lastTargetW = -1f
+    private var lastTargetH = -1f
 
     // Kontainer konten di dalam kapsul
     private val contentHost = FrameLayout(context)
@@ -357,8 +359,8 @@ class IslandOverlayView(
                 showCompactExpanded(hasNotif = true, hasCharging = false, hasTimer = false)
             }
             isExpanded && hasMusic -> {
-                targetW = dp(350).toFloat()
-                targetH = dp(180).toFloat()
+                targetW = dp(348).toFloat()
+                targetH = dp(168).toFloat()
                 showMusicExpanded()
             }
             isExpanded && (hasCharging || hasTimer) -> {
@@ -528,36 +530,52 @@ class IslandOverlayView(
         musicExpanded.visibility = View.GONE
         compactExpanded.visibility = View.VISIBLE
         notifIcon.setImageResource(android.R.drawable.ic_media_play)
-        notifTitle.text = "Dynamic Island"
+        notifTitle.text = "Alat iOS"
         notifBody.text = if (config.mode == Prefs.MODE_LIQUID_GLASS) "Mode Liquid Glass aktif" else "Mode Biasa aktif"
     }
 
     private fun animateTo(targetW: Float, targetH: Float) {
+        if (kotlin.math.abs(targetW - lastTargetW) < 1f && kotlin.math.abs(targetH - lastTargetH) < 1f) {
+            return
+        }
+        val expanding = (targetW * targetH) > (lastTargetW * lastTargetH)
+        lastTargetW = targetW
+        lastTargetH = targetH
+        currentW = targetW
+        currentH = targetH
+
+        // Hentikan animasi spring lama agar tidak membanjiri IPC WindowManagerService
+        widthAnim.cancel()
+        heightAnim.cancel()
+        animate().cancel()
+
+        // Resize WindowManager SEKALI saja (tanpa IPC per frame -> respon sentuh instan!)
+        onSizeChangedCallback(targetW.toInt().coerceAtLeast(dp(60)), targetH.toInt().coerceAtLeast(dp(24)))
+
         val isLiquid = config.mode == Prefs.MODE_LIQUID_GLASS
-        val dampVal = if (isLiquid) 0.56f else 0.78f
-        val stiffVal = if (isLiquid) 310f else 420f
-
-        widthAnim.spring = SpringForce(targetW).apply {
-            dampingRatio = dampVal
-            stiffness = stiffVal
-        }
-        heightAnim.spring = SpringForce(targetH).apply {
-            dampingRatio = dampVal
-            stiffness = stiffVal
-        }
-        widthAnim.start()
-        heightAnim.start()
-
-        // Efek jelly halus saat Liquid Glass membesar
-        if (isLiquid) {
+        pivotX = targetW / 2f
+        pivotY = 0f
+        if (expanding) {
+            scaleX = 0.76f
+            scaleY = 0.72f
+            contentHost.alpha = 0.25f
             animate()
-                .scaleX(1.02f)
-                .scaleY(0.98f)
-                .setDuration(140L)
-                .withEndAction {
-                    animate().scaleX(1f).scaleY(1f).setDuration(220L).start()
-                }
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(if (isLiquid) 240L else 190L)
+                .setInterpolator(android.view.animation.OvershootInterpolator(if (isLiquid) 1.05f else 0.7f))
                 .start()
+            contentHost.animate().alpha(1f).setDuration(160L).start()
+        } else {
+            scaleX = 1.06f
+            scaleY = 1.08f
+            animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(160L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            contentHost.alpha = 1f
         }
     }
 
