@@ -343,7 +343,7 @@ class IslandOverlayView(
         }
 
         val hasMusic = lastMusicState.active && config.musicServiceEnabled
-        val hasNotif = lastNotifState != null && !(hasMusic && lastMusicState.isPlaying)
+        val hasNotif = lastNotifState != null
         val hasCharging = lastChargingState?.isCharging == true && !hasMusic && !hasNotif
         val hasTimer = lastTimerState.active && !hasMusic && !hasNotif
 
@@ -351,20 +351,30 @@ class IslandOverlayView(
         val targetH: Float
 
         when {
+            hasNotif -> {
+                targetW = dp(350).toFloat()
+                targetH = dp(86).toFloat()
+                showCompactExpanded(hasNotif = true, hasCharging = false, hasTimer = false)
+            }
             isExpanded && hasMusic -> {
                 targetW = dp(350).toFloat()
                 targetH = dp(180).toFloat()
                 showMusicExpanded()
             }
-            isExpanded && (hasNotif || hasCharging || hasTimer) -> {
+            isExpanded && (hasCharging || hasTimer) -> {
                 targetW = dp(350).toFloat()
                 targetH = dp(90).toFloat()
-                showCompactExpanded(hasNotif, hasCharging, hasTimer)
+                showCompactExpanded(hasNotif = false, hasCharging = hasCharging, hasTimer = hasTimer)
             }
             isExpanded -> {
                 targetW = dp(350).toFloat()
                 targetH = dp(90).toFloat()
                 showIdleExpanded()
+            }
+            hasCharging -> {
+                targetW = dp(300).toFloat()
+                targetH = dp(72).toFloat()
+                showCompactExpanded(hasNotif = false, hasCharging = true, hasTimer = false)
             }
             hasMusic -> {
                 targetW = (dp(210) * scale)

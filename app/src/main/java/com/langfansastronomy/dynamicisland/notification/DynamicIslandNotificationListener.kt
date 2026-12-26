@@ -11,12 +11,14 @@ import com.langfansastronomy.dynamicisland.data.NotificationBannerState
 import com.langfansastronomy.dynamicisland.data.Prefs
 import com.langfansastronomy.dynamicisland.data.TimerState
 import com.langfansastronomy.dynamicisland.media.MediaDetector
+import java.util.Collections
 
 /**
- * Menangkap notifikasi sistem untuk Dynamic Island tanpa membuat notifikasi ganda.
+ * Menangkap notifikasi sistem untuk Alat iOS (Dynamic Island) tanpa banner hilang atau double notif.
  */
 class DynamicIslandNotificationListener : NotificationListenerService() {
     private val recentSignatures = HashMap<String, Long>()
+    private val suppressedKeys = Collections.synchronizedSet(HashSet<String>())
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onListenerConnected() {
@@ -35,7 +37,7 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
 
-        // 1. Deteksi sesi musik / notifikasi pemutar lagu (termasuk Auvalys)
+        // 1. Deteksi sesi musik / notifikasi pemutar lagu
         if (Prefs.isMusicServiceEnabled(this) && MediaDetector.updateFromNotification(this, sbn)) {
             MediaDetector.ensureMusicServiceRunning(this)
             return
@@ -64,12 +66,13 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
         // 4. Filter aplikasi yang diizinkan user
         if (!Prefs.isPackageAllowed(this, sbn.packageName)) return
 
-        // 5. Anti-duplikat: jangan tampilkan notifikasi yang sama 2x
+        // 5. Ekstrak teks notifikasi
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
         val rawBody = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim() ?: ""
         if (title.isBlank() && rawBody.isBlank()) return
 
+        // 6. Anti-duplikat 60 detik (mencegah notif ganda saat un-snooze atau update berturut-turut)
         val sig = "${sbn.packageName}|$title|$rawBody"
         if (isDuplicate(sig)) return
 
@@ -86,11 +89,12 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
 
         val displayBody = if (Prefs.isHideNotifContent(this)) "Pesan baru diterima" else rawBody
 
-        // Batalkan notifikasi sistem agar tidak terjadi heads-up ganda (tanpa membuat NotificationManager.notify baru!)
+        // Tandai key SEBELUM snooze agar onNotificationRemoved tidak langsung menghapus banner di Dynamic Island
+        suppressedKeys.add(sbn.key)
         try {
-            snoozeNotification(sbn.key, 8_000L)
+            snoozeNotification(sbn.key, 10_000L)
         } catch (_: Throwable) {
-            try { cancelNotification(sbn.key) } catch (_: Throwable) {}
+            suppressedKeys.remove(sbn.key)
         }
 
         val banner = NotificationBannerState(
@@ -102,15 +106,20 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
             appIcon = iconDrawable,
             timestampMs = SystemClock.elapsedRealtime()
         )
-        IslandEventBus.postNotification(banner)
+        handler.post {
+            IslandEventBus.postNotification(banner)
+        }
 
-        // Tutup otomatis setelah 4 detik jika sedang tidak dalam mode musik
+        // Tutup banner otomatis setelah 4,5 detik
         handler.postDelayed({
+            suppressedKeys.remove(sbn.key)
             IslandEventBus.clearNotification(sbn.key)
-        }, 4000L)
+        }, 4500L)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        // Jangan hapus banner jika removal berasal dari snooze kita sendiri
+        if (suppressedKeys.remove(sbn.key)) return
         IslandEventBus.clearNotification(sbn.key)
     }
 
@@ -118,9 +127,9 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
         val now = SystemClock.elapsedRealtime()
         val prev = recentSignatures[sig]
         recentSignatures[sig] = now
-        if (recentSignatures.size > 64) {
-            recentSignatures.entries.removeAll { now - it.value > 15_000L }
+        if (recentSignatures.size > 128) {
+            recentSignatures.entries.removeAll { now - it.value > 120_000L }
         }
-        return prev != null && (now - prev) < 6_000L
+        return prev != null && (now - prev) < 60_000L
     }
 }
