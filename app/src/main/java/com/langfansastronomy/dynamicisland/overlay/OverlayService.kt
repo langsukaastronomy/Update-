@@ -111,18 +111,22 @@ class OverlayService : Service() {
         if (!Settings.canDrawOverlays(this) || !Prefs.isOverlayEnabled(this)) return
 
         val d = resources.displayMetrics.density
+        val initPos = Prefs.getIslandPosition(this@OverlayService)
         val params = WindowManager.LayoutParams(
-            (126 * d).toInt(),
-            (32 * d).toInt(),
+            (136 * d).toInt(),
+            (36 * d).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = resolveGravity(Prefs.getIslandPosition(this@OverlayService))
-            y = (8 * d).toInt()
-            x = (12 * d).toInt()
+            gravity = resolveGravity(initPos)
+            x = resolveOffsetX(initPos, Prefs.getOffsetXDp(this@OverlayService), d)
+            y = ((6 + Prefs.getOffsetYDp(this@OverlayService)) * d).toInt()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
 
         applyWindowBlur(params, Prefs.getIslandMode(this) == Prefs.MODE_LIQUID_GLASS && PerformanceManager.resolveEffectiveEffects(this).glassBlur, d)
@@ -177,8 +181,8 @@ class OverlayService : Service() {
                 val curView = islandView
                 if (curLp != null && curView != null) {
                     curLp.gravity = resolveGravity(cfg.position)
-                    curLp.x = ((12 + Prefs.getOffsetXDp(this@OverlayService)) * d).toInt()
-                    curLp.y = ((8 + Prefs.getOffsetYDp(this@OverlayService)) * d).toInt()
+                    curLp.x = resolveOffsetX(cfg.position, Prefs.getOffsetXDp(this@OverlayService), d)
+                    curLp.y = ((6 + Prefs.getOffsetYDp(this@OverlayService)) * d).toInt()
                     applyWindowBlur(curLp, cfg.mode == Prefs.MODE_LIQUID_GLASS && PerformanceManager.resolveEffectiveEffects(this@OverlayService).glassBlur, d)
                     try { wm.updateViewLayout(curView, curLp) } catch (_: Throwable) {}
                     curView.applyConfig(cfg)
@@ -198,6 +202,12 @@ class OverlayService : Service() {
                 islandView?.updateStates(m, n, c, t)
             }
         }
+    }
+
+
+    private fun resolveOffsetX(pos: Int, userOffsetDp: Int, d: Float): Int = when (pos) {
+        Prefs.POS_LEFT, Prefs.POS_RIGHT -> ((12 + userOffsetDp) * d).toInt()
+        else -> (userOffsetDp * d).toInt() // Dead-center di kamera depan!
     }
 
     private fun resolveGravity(pos: Int): Int = when (pos) {

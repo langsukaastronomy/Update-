@@ -52,8 +52,8 @@ class IslandOverlayView(
     private var config = IslandUiConfig()
     private var isExpanded = false
 
-    private var currentW = dp(126).toFloat()
-    private var currentH = dp(32).toFloat()
+    private var currentW = dp(136).toFloat()
+    private var currentH = dp(36).toFloat()
     private var lastTargetW = -1f
     private var lastTargetH = -1f
 
@@ -76,7 +76,7 @@ class IslandOverlayView(
     }
     private val miniTitle = TextView(context).apply {
         setTextColor(Color.WHITE)
-        textSize = 11.5f
+        textSize = 12.5f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -203,7 +203,7 @@ class IslandOverlayView(
         addView(contentHost, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         // Setup mini row
-        miniRow.addView(miniArt, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
+        miniRow.addView(miniArt, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(8) })
         miniRow.addView(miniTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         miniRow.addView(miniEq, LinearLayout.LayoutParams(dp(22), dp(14)).apply { marginStart = dp(6) })
         contentHost.addView(miniRow, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -339,10 +339,11 @@ class IslandOverlayView(
 
     private fun updateLayoutAndContent() {
         val scale = when (config.size) {
-            Prefs.SIZE_SMALL -> 0.88f
-            Prefs.SIZE_LARGE -> 1.14f
-            else -> 1.0f
+            Prefs.SIZE_SMALL -> 0.94f
+            Prefs.SIZE_LARGE -> 1.16f
+            else -> 1.04f
         }
+        val maxW = (resources.displayMetrics.widthPixels - dp(16)).toFloat().coerceAtLeast(dp(260).toFloat())
 
         val hasMusic = lastMusicState.active && config.musicServiceEnabled
         val hasNotif = lastNotifState != null
@@ -354,23 +355,23 @@ class IslandOverlayView(
 
         when {
             hasNotif -> {
-                targetW = dp(350).toFloat()
-                targetH = dp(86).toFloat()
+                targetW = minOf(dp(360).toFloat(), maxW)
+                targetH = dp(92).toFloat()
                 showCompactExpanded(hasNotif = true, hasCharging = false, hasTimer = false)
             }
             isExpanded && hasMusic -> {
-                targetW = dp(348).toFloat()
-                targetH = dp(168).toFloat()
+                targetW = minOf(dp(360).toFloat(), maxW)
+                targetH = dp(182).toFloat()
                 showMusicExpanded()
             }
             isExpanded && (hasCharging || hasTimer) -> {
-                targetW = dp(350).toFloat()
-                targetH = dp(90).toFloat()
+                targetW = minOf(dp(356).toFloat(), maxW)
+                targetH = dp(92).toFloat()
                 showCompactExpanded(hasNotif = false, hasCharging = hasCharging, hasTimer = hasTimer)
             }
             isExpanded -> {
-                targetW = dp(350).toFloat()
-                targetH = dp(90).toFloat()
+                targetW = minOf(dp(356).toFloat(), maxW)
+                targetH = dp(92).toFloat()
                 showIdleExpanded()
             }
             hasCharging -> {
@@ -379,18 +380,18 @@ class IslandOverlayView(
                 showCompactExpanded(hasNotif = false, hasCharging = true, hasTimer = false)
             }
             hasMusic -> {
-                targetW = (dp(210) * scale)
-                targetH = (dp(34) * scale)
+                targetW = minOf((dp(224) * scale), maxW)
+                targetH = (dp(38) * scale)
                 showMiniMusic()
             }
             hasTimer -> {
-                targetW = (dp(186) * scale)
-                targetH = (dp(32) * scale)
+                targetW = minOf((dp(196) * scale), maxW)
+                targetH = (dp(36) * scale)
                 showMiniTimer()
             }
             else -> {
-                targetW = (dp(126 + Prefs.getExtraWidthDp(context)) * scale).coerceAtLeast(dp(80).toFloat())
-                targetH = (dp(32 + Prefs.getExtraHeightDp(context)) * scale).coerceAtLeast(dp(24).toFloat())
+                targetW = minOf((dp(136 + Prefs.getExtraWidthDp(context)) * scale).coerceAtLeast(dp(104).toFloat()), maxW)
+                targetH = (dp(36 + Prefs.getExtraHeightDp(context)) * scale).coerceAtLeast(dp(30).toFloat())
                 showMiniIdle()
             }
         }
